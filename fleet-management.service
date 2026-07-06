@@ -1,0 +1,59 @@
+# =============================================================================
+# fleet-management.service
+# -----------------------------------------------------------------------------
+# systemd unit to automatically run the whole Fleet Management project:
+#   Modbus Simulation + Edge Agents + Backend Server/Dashboard
+# via the run_project.py script
+#
+# Install:
+#   sudo cp fleet-management.service /etc/systemd/system/
+#   sudo nano /etc/systemd/system/fleet-management.service   # fix the paths and user
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now fleet-management.service
+#
+# Manage:
+#   sudo systemctl status  fleet-management
+#   sudo systemctl restart fleet-management
+#   sudo systemctl stop    fleet-management
+#   journalctl -u fleet-management -f          # live logs
+# =============================================================================
+
+[Unit]
+Description=Fleet Management - Battery Station Network (Simulation + Edge Agents + Backend + Dashboard)
+Documentation=https://github.com/your-org/fleet-management
+# If EMQX also runs on this same machine under systemd, uncomment this line:
+# After=network-online.target emqx.service
+# Wants=network-online.target emqx.service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+
+# --- adjust the user and project path for your own server ---
+User=fleet
+Group=fleet
+WorkingDirectory=/opt/fleet-management
+
+# If you keep the MQTT_HOST / PG_HOST / ... variables in an .env file:
+EnvironmentFile=-/opt/fleet-management/server/.env
+
+ExecStart=/usr/bin/python3 /opt/fleet-management/run_project.py
+
+# Automatically restart if a process or the whole script dies
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+# Logs go to journalctl
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fleet-management
+
+# Give Python a moment to cleanly shut down its child processes on stop
+TimeoutStopSec=20
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target
